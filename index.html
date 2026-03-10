@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="CodeArena">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CodeArena</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/monokai.min.css"/>
+  <link rel="stylesheet" href="css/main.css"/>
+  <link rel="stylesheet" href="css/editor.css"/>
+  <link rel="stylesheet" href="css/dashboard.css"/>
+</head>
+<body ng-controller="AppController">
+
+  <div class="noise-overlay"></div>
+
+  <nav class="navbar" ng-class="{'scrolled': isScrolled}">
+    <div class="nav-brand" ng-click="navigateTo('home')">
+      <span class="brand-icon">CODE</span>
+      <span class="brand-name">CodeArena</span>
+    </div>
+    <div class="nav-links">
+      <a ng-click="navigateTo('home')"        ng-class="{'active': currentPage==='home'}">Home</a>
+      <a ng-click="navigateTo('problems')"    ng-class="{'active': currentPage==='problems'}">Problems</a>
+      <a ng-click="navigateTo('editor')"      ng-class="{'active': currentPage==='editor'}">Playground</a>
+      <a ng-click="navigateTo('leaderboard')" ng-class="{'active': currentPage==='leaderboard'}">Leaderboard</a>
+      <a ng-click="navigateTo('dashboard')"   ng-class="{'active': currentPage==='dashboard'}" ng-if="currentUser">Dashboard</a>
+    </div>
+    <div class="nav-actions">
+      <div class="user-pill" ng-if="currentUser">
+        <span class="user-avatar">{{ currentUser.name[0] }}</span>
+        <span class="user-name">{{ currentUser.name }}</span>
+        <button class="btn-logout" ng-click="logout()"><i class="fas fa-sign-out-alt"></i></button>
+      </div>
+      <div ng-if="!currentUser" class="auth-btns">
+        <button class="btn-ghost"   ng-click="showModal('login')">Login</button>
+        <button class="btn-primary" ng-click="showModal('register')">Sign Up</button>
+      </div>
+      <button class="hamburger" ng-click="toggleMobileMenu()">
+        <i class="fas" ng-class="isMobileMenuOpen ? 'fa-times' : 'fa-bars'"></i>
+      </button>
+    </div>
+  </nav>
+
+  <div class="mobile-menu" ng-if="isMobileMenuOpen">
+    <a ng-click="navigateTo('home');toggleMobileMenu()">Home</a>
+    <a ng-click="navigateTo('problems');toggleMobileMenu()">Problems</a>
+    <a ng-click="navigateTo('editor');toggleMobileMenu()">Playground</a>
+    <a ng-click="navigateTo('leaderboard');toggleMobileMenu()">Leaderboard</a>
+    <a ng-click="navigateTo('dashboard');toggleMobileMenu()" ng-if="currentUser">Dashboard</a>
+  </div>
+
+  <main class="page-container">
+
+    <!-- HOME PAGE -->
+    <div ng-show="currentPage === 'home'" class="page home-page" ng-controller="HomeController">
+      <section class="hero">
+        <div class="hero-bg-grid"></div>
+        <div class="hero-content">
+          <div class="hero-badge">New: Python 3.12 support added</div>
+          <h1 class="hero-title">Code.<br/>Compete.<br/><em>Conquer.</em></h1>
+          <p class="hero-sub">Sharpen your algorithms, crush coding challenges, and climb the leaderboard.</p>
+          <div class="hero-cta">
+            <button class="btn-primary big" ng-click="navigateTo('problems')">Start Solving</button>
+            <button class="btn-ghost big"   ng-click="navigateTo('editor')">Open Playground</button>
+          </div>
+          <div class="hero-stats">
+            <div class="stat"><span class="stat-num">{{ stats.problems }}+</span><span class="stat-label">Problems</span></div>
+            <div class="stat"><span class="stat-num">{{ stats.users }}+</span><span class="stat-label">Coders</span></div>
+            <div class="stat"><span class="stat-num">{{ stats.submissions }}+</span><span class="stat-label">Submissions</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="code-window">
+            <div class="window-bar">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+              <span class="window-title">solution.py</span>
+            </div>
+            <pre class="window-code">{{ heroCode }}</pre>
+          </div>
+          <div class="floating-badge badge-1">Accepted</div>
+          <div class="floating-badge badge-2">Runtime: 4ms</div>
+        </div>
+      </section>
+
+      <section class="features-section">
+        <h2 class="section-title">Everything you need to <em>level up</em></h2>
+        <div class="features-grid">
+          <div class="feature-card" ng-repeat="f in features">
+            <div class="feature-icon">{{ f.icon }}</div>
+            <h3>{{ f.title }}</h3>
+            <p>{{ f.desc }}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="languages-section">
+        <h2 class="section-title">Supported Languages</h2>
+        <div class="lang-pills">
+          <span class="lang-pill" ng-repeat="lang in languages" ng-style="{'color': lang.color, 'border-color': lang.color}">{{ lang.name }}</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- PROBLEMS PAGE -->
+    <div ng-show="currentPage === 'problems'" class="page problems-page" ng-controller="ProblemsController">
+      <div class="page-header">
+        <h1>Problems</h1>
+        <p>Pick a challenge and start coding</p>
+      </div>
+      <div class="problems-toolbar">
+        <div class="search-box">
+          <i class="fas fa-search"></i>
+          <input type="text" placeholder="Search problems..." ng-model="searchQuery"/>
+        </div>
+        <div class="filter-group">
+          <button class="filter-btn" ng-repeat="d in difficulties"
+            ng-class="{'active': selectedDifficulty===d}"
+            ng-click="selectDifficulty(d)">{{ d }}</button>
+        </div>
+        <div class="tag-filter">
+          <select ng-model="selectedTag" ng-change="filterProblems()">
+            <option value="">All Topics</option>
+            <option ng-repeat="t in tags" value="{{ t }}">{{ t }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="problems-table">
+        <div class="table-header">
+          <span class="col-status"></span>
+          <span class="col-title">Title</span>
+          <span class="col-difficulty">Difficulty</span>
+          <span class="col-tags">Tags</span>
+          <span class="col-acceptance">Acceptance</span>
+        </div>
+        <div class="table-row" ng-repeat="p in filteredProblems | filter:searchQuery" ng-click="openProblem(p)">
+          <span class="col-status">
+            <i class="fas fa-check-circle solved-icon"   ng-if="isSolved(p.id)"></i>
+            <i class="fas fa-circle unsolved-icon" ng-if="!isSolved(p.id)"></i>
+          </span>
+          <span class="col-title">
+            <span class="problem-num">{{ p.id }}.</span>
+            <span class="problem-name">{{ p.title }}</span>
+          </span>
+          <span class="col-difficulty difficulty-tag" ng-class="p.difficulty.toLowerCase()">{{ p.difficulty }}</span>
+          <span class="col-tags">
+            <span class="tag-chip" ng-repeat="t in p.tags | limitTo:2">{{ t }}</span>
+          </span>
+          <span class="col-acceptance">
+            <div class="acceptance-bar">
+              <div class="acceptance-fill" ng-style="{'width': p.acceptance+'%'}"></div>
+            </div>
+            <span>{{ p.acceptance }}%</span>
+          </span>
+        </div>
+        <div class="empty-state" ng-if="filteredProblems.length===0">
+          <i class="fas fa-search"></i>
+          <p>No problems found.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDITOR PAGE -->
+    <div ng-show="currentPage === 'editor'" class="page editor-page" ng-controller="EditorController">
+      <div class="editor-layout">
+        <div class="problem-panel" ng-class="{'collapsed': panelCollapsed}">
+          <div class="panel-header">
+            <div class="panel-tabs">
+              <button ng-class="{'active': activeTab==='description'}" ng-click="activeTab='description'">Description</button>
+              <button ng-class="{'active': activeTab==='hints'}"       ng-click="activeTab='hints'">Hints</button>
+              <button ng-class="{'active': activeTab==='submissions'}" ng-click="activeTab='submissions'">Submissions</button>
+            </div>
+            <button class="panel-toggle" ng-click="panelCollapsed=!panelCollapsed">
+              <i class="fas" ng-class="panelCollapsed ? 'fa-chevron-right' : 'fa-chevron-left'"></i>
+            </button>
+          </div>
+          <div class="panel-body" ng-if="!panelCollapsed">
+            <div ng-if="activeTab==='description'">
+              <div class="problem-meta">
+                <h2 class="problem-title-editor">{{ activeProblem.id }}. {{ activeProblem.title }}</h2>
+                <span class="difficulty-tag" ng-class="activeProblem.difficulty.toLowerCase()">{{ activeProblem.difficulty }}</span>
+              </div>
+              <div class="problem-description" ng-bind-html="activeProblem.descriptionHtml"></div>
+              <div class="examples-section">
+                <div class="example" ng-repeat="ex in activeProblem.examples">
+                  <strong>Example {{ $index+1 }}:</strong>
+                  <pre>Input:  {{ ex.input }}
+Output: {{ ex.output }}
+Explanation: {{ ex.explanation }}</pre>
+                </div>
+              </div>
+              <div class="constraints-section" ng-if="activeProblem.constraints">
+                <strong>Constraints:</strong>
+                <ul><li ng-repeat="c in activeProblem.constraints">{{ c }}</li></ul>
+              </div>
+            </div>
+            <div ng-if="activeTab==='hints'" class="hints-tab">
+              <div class="hint-card" ng-repeat="h in activeProblem.hints track by $index">
+                <div class="hint-header" ng-click="toggleHint($index)">
+                  <span>Hint {{ $index+1 }}</span>
+                  <i class="fas" ng-class="openHints[$index] ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                </div>
+                <div class="hint-body" ng-if="openHints[$index]">{{ h }}</div>
+              </div>
+              <p class="no-hints" ng-if="!activeProblem.hints || activeProblem.hints.length===0">No hints available.</p>
+            </div>
+            <div ng-if="activeTab==='submissions'" class="submissions-tab">
+              <div class="submission-row" ng-repeat="s in userSubmissions | orderBy:'-time'">
+                <span class="sub-status" ng-class="s.status==='Accepted' ? 'accepted' : 'rejected'">{{ s.status }}</span>
+                <span class="sub-lang">{{ s.lang }}</span>
+                <span class="sub-time">{{ s.time | date:'shortTime' }}</span>
+                <span class="sub-runtime" ng-if="s.status==='Accepted'">{{ s.runtime }}ms</span>
+              </div>
+              <p class="no-submissions" ng-if="userSubmissions.length===0">No submissions yet.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-panel">
+          <div class="editor-toolbar">
+            <div class="lang-selector">
+              <select ng-model="selectedLanguage" ng-change="changeLanguage()">
+                <option ng-repeat="l in supportedLanguages" value="{{ l.value }}">{{ l.label }}</option>
+              </select>
+            </div>
+            <div class="theme-selector">
+              <select ng-model="editorTheme" ng-change="changeTheme()">
+                <option value="dracula">Dracula</option>
+                <option value="monokai">Monokai</option>
+                <option value="default">Light</option>
+              </select>
+            </div>
+            <div class="editor-actions">
+              <button class="btn-tool" ng-click="resetCode()" title="Reset"><i class="fas fa-undo"></i></button>
+              <button class="btn-tool" ng-click="copyCode()"  title="Copy"><i class="fas fa-copy"></i></button>
+            </div>
+          </div>
+          <div class="codemirror-wrapper">
+            <textarea id="code-editor"></textarea>
+          </div>
+          <div class="testcase-panel">
+            <div class="testcase-tabs">
+              <button ng-class="{'active': tcTab==='input'}"  ng-click="tcTab='input'">Test Cases</button>
+              <button ng-class="{'active': tcTab==='output'}" ng-click="tcTab='output'">Output</button>
+            </div>
+            <div class="testcase-body">
+              <div ng-if="tcTab==='input'">
+                <textarea class="tc-input" ng-model="customInput" placeholder="Enter custom test input..."></textarea>
+              </div>
+              <div ng-if="tcTab==='output'" class="output-area">
+                <div ng-if="isRunning" class="running-indicator">
+                  <i class="fas fa-spinner fa-spin"></i> Running...
+                </div>
+                <div ng-if="!isRunning && runResult" class="run-result" ng-class="runResult.status">
+                  <div class="result-status">
+                    <i class="fas" ng-class="runResult.status==='accepted' ? 'fa-check-circle' : 'fa-times-circle'"></i>
+                    {{ runResult.message }}
+                  </div>
+                  <pre ng-if="runResult.output" class="result-output">{{ runResult.output }}</pre>
+                  <div class="result-meta" ng-if="runResult.runtime">
+                    <span><i class="fas fa-bolt"></i> {{ runResult.runtime }}ms</span>
+                    <span><i class="fas fa-memory"></i> {{ runResult.memory }}KB</span>
+                  </div>
+                </div>
+                <div ng-if="!isRunning && !runResult" class="empty-output">Run your code to see output here</div>
+              </div>
+            </div>
+          </div>
+          <div class="editor-footer">
+            <div class="footer-left">
+              <span class="line-count"><i class="fas fa-code"></i> {{ lineCount }} lines</span>
+            </div>
+            <div class="footer-right">
+              <button class="btn-run"    ng-click="runCode()"><i class="fas fa-play"></i> Run</button>
+              <button class="btn-submit" ng-click="submitCode()"><i class="fas fa-paper-plane"></i> Submit</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD PAGE -->
+    <div ng-show="currentPage === 'leaderboard'" class="page leaderboard-page" ng-controller="LeaderboardController">
+      <div class="page-header"><h1>Leaderboard</h1><p>Top coders this month</p></div>
+      <div class="leaderboard-filter">
+        <button ng-repeat="f in filters" ng-class="{'active': activeFilter===f}" ng-click="setFilter(f)">{{ f }}</button>
+      </div>
+      <div class="leaderboard-table">
+        <div class="lb-header">
+          <span class="lb-rank">Rank</span>
+          <span class="lb-user">User</span>
+          <span class="lb-solved">Solved</span>
+          <span class="lb-score">Score</span>
+          <span class="lb-streak">Streak</span>
+        </div>
+        <div class="lb-row" ng-repeat="u in leaderboardData | orderBy:'-score'"
+             ng-class="{'top-three': $index < 3, 'current-user': currentUser && u.name===currentUser.name}">
+          <span class="lb-rank">
+            <span ng-if="$index===0">🥇</span>
+            <span ng-if="$index===1">🥈</span>
+            <span ng-if="$index===2">🥉</span>
+            <span ng-if="$index>=3">#{{ $index+1 }}</span>
+          </span>
+          <span class="lb-user">
+            <span class="lb-avatar" ng-style="{'background': u.avatarColor}">{{ u.name[0] }}</span>
+            <span class="lb-name">{{ u.name }}</span>
+            <span class="lb-badge" ng-if="u.badge">{{ u.badge }}</span>
+          </span>
+          <span class="lb-solved">{{ u.solved }}</span>
+          <span class="lb-score">{{ u.score | number }}</span>
+          <span class="lb-streak">{{ u.streak }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD PAGE -->
+    <div ng-show="currentPage === 'dashboard'" class="page dashboard-page" ng-controller="DashboardController">
+      <div class="dash-header">
+        <div class="dash-welcome">
+          <h1>Welcome back, <em>{{ currentUser.name }}</em></h1>
+          <p>Here is your coding journey so far</p>
+        </div>
+        <div class="dash-streak">
+          <span class="streak-count">{{ currentUser.streak }}</span>
+          <span class="streak-label">day streak</span>
+        </div>
+      </div>
+      <div class="dash-grid">
+        <div class="dash-card stat-card" ng-repeat="s in dashStats">
+          <div class="stat-card-icon" ng-style="{'background': s.color}">{{ s.icon }}</div>
+          <div class="stat-card-info">
+            <span class="stat-card-num">{{ s.value }}</span>
+            <span class="stat-card-label">{{ s.label }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="dash-bottom">
+        <div class="dash-section recent-activity">
+          <h3>Recent Submissions</h3>
+          <div class="activity-list">
+            <div class="activity-item" ng-repeat="a in recentActivity">
+              <span class="act-status" ng-class="a.status==='Accepted' ? 'accepted' : 'rejected'">
+                <i class="fas" ng-class="a.status==='Accepted' ? 'fa-check' : 'fa-times'"></i>
+              </span>
+              <span class="act-title">{{ a.title }}</span>
+              <span class="act-lang">{{ a.lang }}</span>
+              <span class="act-time">{{ a.time }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="dash-section progress-section">
+          <h3>Problem Progress</h3>
+          <div class="progress-rings">
+            <div class="ring-wrapper" ng-repeat="r in progressData">
+              <svg class="ring-svg" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="32" class="ring-bg"/>
+                <circle cx="40" cy="40" r="32" class="ring-fill"
+                  ng-style="{'stroke': r.color, 'stroke-dasharray': (r.pct*2.01)+' 201'}"/>
+              </svg>
+              <div class="ring-label">
+                <span class="ring-num" ng-style="{'color': r.color}">{{ r.solved }}</span>
+                <span class="ring-diff">{{ r.label }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-overlay" ng-if="activeModal" ng-click="closeModal()">
+    <div class="modal-box" ng-click="$event.stopPropagation()" ng-controller="AuthController">
+      <button class="modal-close" ng-click="closeModal()"><i class="fas fa-times"></i></button>
+      <div ng-if="activeModal==='login'">
+        <h2 class="modal-title">Welcome back</h2>
+        <p class="modal-sub">Sign in to your account</p>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" ng-model="loginForm.email" placeholder="you@example.com"/>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" ng-model="loginForm.password" placeholder="password"/>
+        </div>
+        <div class="form-error" ng-if="authError">{{ authError }}</div>
+        <button class="btn-primary full" ng-click="login()">Sign In</button>
+        <p class="modal-switch">No account? <a ng-click="showModal('register')">Sign Up</a></p>
+      </div>
+      <div ng-if="activeModal==='register'">
+        <h2 class="modal-title">Join CodeArena</h2>
+        <p class="modal-sub">Create your free account</p>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" ng-model="registerForm.name" placeholder="coolcoder42"/>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" ng-model="registerForm.email" placeholder="you@example.com"/>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" ng-model="registerForm.password" placeholder="password"/>
+        </div>
+        <div class="form-error" ng-if="authError">{{ authError }}</div>
+        <button class="btn-primary full" ng-click="register()">Create Account</button>
+        <p class="modal-switch">Have an account? <a ng-click="showModal('login')">Sign In</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div class="toast-container">
+    <div class="toast" ng-repeat="t in toasts" ng-class="t.type">
+      <i class="fas" ng-class="t.type==='success' ? 'fa-check-circle' : t.type==='error' ? 'fa-exclamation-circle' : 'fa-info-circle'"></i>
+      {{ t.message }}
+    </div>
+  </div>
+
+  <!-- THE ONLY CHANGE IS THESE 2 LINES BELOW - switched to Google CDN -->
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular-sanitize.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="app/app.module.js"></script>
+  <script src="app/services/data.service.js"></script>
+  <script src="app/services/auth.service.js"></script>
+  <script src="app/services/toast.service.js"></script>
+  <script src="app/controllers/app.controller.js"></script>
+  <script src="app/controllers/home.controller.js"></script>
+  <script src="app/controllers/problems.controller.js"></script>
+  <script src="app/controllers/editor.controller.js"></script>
+  <script src="app/controllers/leaderboard.controller.js"></script>
+</body>
+</html>
